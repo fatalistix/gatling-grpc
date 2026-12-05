@@ -16,7 +16,7 @@ Run `./gradlew build` to build the library and execute both local verification s
 
 ## Use the plugin in another project
 
-Run `./gradlew publishToMavenLocal` in this repository. In the consuming build, add `mavenLocal()` and `mavenCentral()` to dependency resolution, then add the library to the Gatling source set in `build.gradle.kts`.
+Published versions are available from Maven Central. Add `mavenCentral()` to dependency resolution and add the library to the Gatling source set in `build.gradle.kts`. To try the current checkout locally, run `./gradlew publishToMavenLocal` here and add `mavenLocal()` to the consuming build.
 
 ```kotlin
 plugins {
@@ -85,3 +85,25 @@ Payload functions receive the Gatling session, so they can use feeder values and
 - `grpcProtocol(host, port)` enables TLS. For a custom trust store, mTLS, interceptors, or other channel options, use `grpcProtocol { /* build and return a fresh ManagedChannel */ }`. Each scenario shares a channel among its virtual users. The plugin closes the channel when the simulation terminates.
 
 Gatling records one result per RPC, including a streaming RPC. Its latency covers the call through receipt of its final status. A failed check, unexpected status, expired deadline, or error building a payload records a KO and marks the session failed. Request names are literal report labels. The included simulations show grouping, session reuse, streaming, and failure assertions. [EchoSimulation](example/src/gatling/kotlin/example/EchoSimulation.kt) · [OutcomeSimulation](example/src/gatling/kotlin/example/OutcomeSimulation.kt)
+
+## Release a version
+
+GitHub Actions builds the library, runs `check` (including both local Gatling simulations), and verifies Maven packaging on pull requests and pushes to `main`. Pushing a `vX.Y.Z` tag runs those same checks, publishes signed artifacts to Maven Central, and creates a GitHub Release with generated notes and the binary, sources, and API documentation JARs.
+
+For the first release, verify the `io.github.fatalistix` namespace in the Sonatype Central Portal, generate a user token, and publish the public half of your signing key to a supported keyserver. In GitHub, create the `maven-central` environment and add these environment secrets. [Namespace setup](https://central.sonatype.org/register/namespace/) · [Portal tokens](https://central.sonatype.org/publish/generate-portal-token/) · [GPG signing](https://central.sonatype.org/publish/requirements/gpg/)
+
+| Secret | Value |
+| --- | --- |
+| `MAVEN_CENTRAL_USERNAME` | Central Portal token username |
+| `MAVEN_CENTRAL_PASSWORD` | Central Portal token password |
+| `SIGNING_KEY` | ASCII-armored private key from `gpg --armor --export-secret-keys <key-id>` |
+| `SIGNING_KEY_PASSWORD` | Private key passphrase, if set |
+
+Set `libraryVersion` in `gradle.properties` and update the dependency example above when bumping the version. After merging the release commit and updating your local `main`, push its matching tag. For the initial `0.1.0` release, run the following.
+
+```sh
+git tag -a v0.1.0 -m "Release 0.1.0"
+git push origin v0.1.0
+```
+
+If the GitHub Release job fails after Maven Central succeeds, use **Re-run failed jobs** to retry the GitHub Release job. Maven Central versions are immutable once published. [Maven Central immutability](https://central.sonatype.org/publish/requirements/immutability/)
